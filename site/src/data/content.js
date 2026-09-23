@@ -279,7 +279,8 @@ export const content = {
                 { "type": "h1", "text": "„Christliche Musikschule Bielefeld e. V.“ arbeitet mit Schulen, Kirchen, freien Trägern und anderen Institutionen zusammen." },
                 { "type": "h4", "text": "Mit qualifiziertem Fachunterricht wollen wir die Grundlage für eine lebenslange Beschäftigung mit Musik legen und unseren Schülern Möglichkeiten zum Musizieren in der Musikschule, in der Kirchengemeinde, in der Familie eröffnen." },
                 { "type": "h4", "text": "Unser größtes Anliegen ist es, die Freude an der Musik zu vermitteln. Neben einem gewissen Gefühl für Musik sind auch Motivation und Disziplin sowie ein konkretes Ziel mindestens ebenso wichtig für Erfolgserlebnisse am Instrument." },
-                { "type": "h4", "text": "Unsere erfahrenen qualifizierten Lehrkräfte begleiten die Schüler individuell vom Anfängerunterricht bis zur Vorbereitung für die Aufnahmeprüfung an Musikhochschulen." }
+                { "type": "h4", "text": "Unsere erfahrenen qualifizierten Lehrkräfte begleiten die Schüler individuell vom Anfängerunterricht bis zur Vorbereitung für die Aufnahmeprüfung an Musikhochschulen." },
+                { "type": "image", "src": "/images/admin/telegram-1790153120096-AQADjxxrG4WgoUl8.webp", "alt": "Über uns – Christliche Musikschule Bielefeld" }
             ]
         },
         "standorte": {
