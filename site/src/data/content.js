@@ -23,7 +23,7 @@ export const content = {
         ],
         "table": [
             { "label": "Wöchentlich", "price": "" },
-            { "label": "Einzelunterricht 45 Min.", "price": "88 €" },
+            { "label": "Einzelunterricht 45 Min.", "price": "91 €" },
             { "label": "2er Vertrag*", "price": "83 €" },
             { "label": "3er Vertrag*", "price": "78 €" },
             { "label": "4er und jeder weitere Vertrag*", "price": "73 €" },
