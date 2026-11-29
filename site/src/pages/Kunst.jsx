@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import Blocks from "../components/Blocks";
 import SmartImage from "../components/SmartImage";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Kunst = () => {
+    const content = useContent();
     const data = content.pages.kunst;
     const gallery = data.gallery || [];
     const [activeIndex, setActiveIndex] = useState(null);

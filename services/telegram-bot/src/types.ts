@@ -87,6 +87,12 @@ export interface PendingChange {
   userMessage: string;
   /** generated website assets to remove if the change is cancelled */
   assetPaths: string[];
+  /** Published CMS version and pending replacement, when CMS is enabled. */
+  cms?: {
+    version: number;
+    content: Record<string, unknown>;
+    mediaUrl?: string;
+  };
 }
 
 export interface AgentResult {

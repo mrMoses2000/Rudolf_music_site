@@ -12,12 +12,36 @@
  *   callback_query → confirm (deploy) or cancel (rollback)
  */
 import https from 'node:https';
-import { readFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import {
+  chmodSync,
+  chownSync,
+  closeSync,
+  constants,
+  fstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from './config.ts';
 import * as bot from './bot.ts';
-import { buildPrompt, runAgy, extractChatResponse } from './agy.ts';
+import { buildCmsPrompt, buildPrompt, runAgy, extractChatResponse } from './agy.ts';
+import { handleCmsHttp, validateCmsConfig } from './cms-http.ts';
+import {
+  CmsError,
+  discardCmsMedia,
+  initializeCms,
+  publishCms,
+  readPublished,
+  stageCmsImage,
+  validateCmsContent,
+} from './cms-store.ts';
 import {
   getDiff,
   hasDisallowedFilesChanged,
@@ -47,6 +71,7 @@ let isBusy = false;
 const pendingChanges = new Map<number, PendingChange>();
 const pendingImages = new Map<number, { image: PreparedWebsiteImage; timeoutHandle: NodeJS.Timeout }>();
 const PENDING_IMAGE_TIMEOUT_MS = 10 * 60 * 1000;
+const MAX_AGENT_CONTENT_BYTES = 2 * 1024 * 1024;
 
 // ── HTTPS Server ──────────────────────────────────────────────────────────────
 
@@ -87,6 +112,8 @@ function startServer(): void {
 // ── Request router ────────────────────────────────────────────────────────────
 
 function handleRequest(req: IncomingMessage, res: ServerResponse): void {
+  if (handleCmsHttp(req, res)) return;
+
   if (req.method === 'GET' && req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true, uptime: process.uptime() }));
@@ -226,12 +253,12 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
           `• Texte, Preise, Kontaktdaten ändern\n` +
           `• Sprachnachrichten verstehen (transkribiere und verarbeite sie)\n` +
           `• Bilder veröffentlichen oder ersetzen (Foto + Beschreibung)\n` +
-          `• Screenshots analysieren\n\n` +
+          `${config.cmsOrigin ? '' : '• Screenshots analysieren\n'}\n` +
           `<b>Befehle:</b>\n` +
           `/help — diese Hilfe\n` +
           `/status — letzte Änderungen an der Website\n` +
           `/clear — Gesprächsverlauf löschen\n` +
-          `/rollback — letzte Änderung rückgängig machen\n\n` +
+          `/rollback — ausstehende Änderung verwerfen\n\n` +
           `Schreib einfach los — auf Russisch, Deutsch oder Englisch.`,
       );
       break;
@@ -243,17 +270,25 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
           `1. Schick mir eine Nachricht (Text, Sprache oder Bild)\n` +
           `2. Ich analysiere sie und antworte oder bereite eine Änderung vor\n` +
           `3. Bei Änderungen siehst du eine Vorschau (diff) und bestätigst\n` +
-          `4. Die Website wird automatisch neu gebaut (~2-4 Min)\n\n` +
+          (config.cmsOrigin
+            ? `4. Nach deiner Bestätigung wird die Änderung direkt veröffentlicht\n\n`
+            : `4. Die Website wird automatisch neu gebaut (~2-4 Min)\n\n`) +
           `<b>Beispiele:</b>\n` +
-          `• "Какой сейчас номер телефона?" → ответ из content.js\n` +
+          `• "Какой сейчас номер телефона?" → ответ по текущему содержанию сайта\n` +
           `• "Измени телефон на 0521-123456" → покажу diff\n` +
           `• 🎤 Голосовое: "Добавь новость про летний концерт" → транскрибирую и выполню\n` +
-          `• 📷 Foto + "Setze dieses Bild auf Aktuelles" → bereite Bild und Änderung zur Bestätigung vor\n` +
-          `• 📷 Скриншот + "Измени вот этот заголовок" → пойму контекст и изменю`,
+          `• 📷 Foto + "Setze dieses Bild auf Aktuelles" → bereite Bild und Änderung zur Bestätigung vor` +
+          (config.cmsOrigin ? '' : `\n• 📷 Скриншот + "Измени вот этот заголовок" → пойму контекст и изменю`),
       );
       break;
 
     case '/status': {
+      if (config.cmsOrigin) {
+        const { version } = readPublished();
+        const pending = pendingChanges.has(chatId) ? '\n⏳ Eine Änderung wartet auf Bestätigung.' : '';
+        await bot.sendMessage(chatId, `📋 <b>Veröffentlichte Website-Version ${version}</b>${pending}`);
+        break;
+      }
       try {
         const log = getRecentLog(5);
         await bot.sendMessage(chatId, `📋 <b>Letzte Änderungen:</b>\n\n<pre>${escapeHtml(log)}</pre>`);
@@ -275,12 +310,9 @@ async function handleCommand(text: string, chatId: number): Promise<void> {
         return;
       }
       try {
-        const pending = pendingChanges.get(chatId);
-        if (pending) {
-          clearTimeout(pending.timeoutHandle);
-          pendingChanges.delete(chatId);
-        }
-        rollback(pending?.assetPaths);
+        const pending = takePendingChange(chatId);
+        if (pending) discardChange(pending);
+        else if (!config.cmsOrigin) rollback();
         discardPendingImage(chatId);
         await bot.sendMessage(chatId, '↩️ Alle nicht übernommenen Änderungen wurden verworfen.');
       } catch {
@@ -451,6 +483,157 @@ function discardPendingImage(chatId: number): void {
   discardPreparedImage(pending.image);
 }
 
+function takePendingChange(chatId: number): PendingChange | undefined {
+  const pending = pendingChanges.get(chatId);
+  if (!pending) return undefined;
+  clearTimeout(pending.timeoutHandle);
+  pendingChanges.delete(chatId);
+  return pending;
+}
+
+function discardChange(pending: PendingChange): void {
+  if (pending.cms) {
+    if (pending.cms.mediaUrl) discardCmsMedia(pending.cms.mediaUrl);
+    return;
+  }
+  rollback(pending.assetPaths);
+}
+
+// The agent can only replace the JSON file in the data directory. Its parent
+// directories remain owned by the HTTPS bot user so the agent cannot swap them.
+function writeCmsWorkspace(directory: string, content: Record<string, unknown>): string {
+  const src = join(directory, 'src');
+  const data = join(src, 'data');
+  const contentPath = join(data, 'content.json');
+  mkdirSync(src);
+  mkdirSync(data);
+  writeFileSync(contentPath, `${JSON.stringify(content, null, 2)}\n`, { mode: 0o600 });
+
+  if (process.getuid?.() === 0) {
+    chownSync(directory, 0, config.agyGid);
+    chownSync(src, 0, config.agyGid);
+    chownSync(data, config.agyUid, config.agyGid);
+    chownSync(contentPath, config.agyUid, config.agyGid);
+  }
+  for (const path of [directory, src, data]) chmodSync(path, 0o750);
+  return contentPath;
+}
+
+function readCmsProposal(path: string): Record<string, unknown> {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > MAX_AGENT_CONTENT_BYTES) {
+      throw new Error('Invalid content file returned by AGY');
+    }
+    return validateCmsContent(JSON.parse(readFileSync(fd, 'utf8')));
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function cmsPreviewDiff(previous: unknown, next: unknown, path = ''): string {
+  if (isDeepStrictEqual(previous, next)) return '';
+  if (previous && next && typeof previous === 'object' && typeof next === 'object'
+      && Array.isArray(previous) === Array.isArray(next)) {
+    const before = previous as Record<string, unknown>;
+    const after = next as Record<string, unknown>;
+    return Array.from(new Set([...Object.keys(before), ...Object.keys(after)]))
+      .map((key) => cmsPreviewDiff(
+        Object.hasOwn(before, key) ? before[key] : undefined,
+        Object.hasOwn(after, key) ? after[key] : undefined,
+        path ? `${path}.${key}` : key,
+      ))
+      .join('');
+  }
+
+  const formatLine = (sign: string, value: unknown): string => {
+    if (value === undefined) return '';
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    const label = `${path}: ${text}`.replace(/"/g, '„').replace(/\s+/g, ' ');
+    return `${sign} {"text": "${label}"}\n`;
+  };
+  return formatLine('-', previous) + formatLine('+', next);
+}
+
+function hasCmsImageReference(value: unknown, url: string): boolean {
+  if (!value || typeof value !== 'object') return false;
+  return Object.entries(value).some(([key, child]) =>
+    (['src', 'image', 'headerImage', 'backgroundImage', 'url'].includes(key) && child === url)
+      || hasCmsImageReference(child, url),
+  );
+}
+
+async function processCmsRequest(chatId: number, userText: string, image?: PreparedWebsiteImage): Promise<void> {
+  const prior = takePendingChange(chatId);
+  let directory: string | undefined;
+  let mediaUrl: string | undefined;
+  let keepMedia = false;
+  isBusy = true;
+  try {
+    if (prior) discardChange(prior);
+    addMessage(chatId, 'user', userText);
+    await bot.sendTyping(chatId);
+
+    const published = readPublished();
+    directory = mkdtempSync(join(tmpdir(), 'musikschule-cms-'));
+    const contentPath = writeCmsWorkspace(directory, published.content);
+    if (image) mediaUrl = stageCmsImage(readFileSync(image.absolutePath)).url;
+
+    const prompt = buildCmsPrompt(userText, getHistory(chatId), mediaUrl);
+    const result = await runAgy(prompt, directory);
+    if (!result.success) {
+      await bot.sendMessage(chatId, formatAgyFailure(result.stderr));
+      return;
+    }
+
+    const proposed = readCmsProposal(contentPath);
+    const diff = cmsPreviewDiff(published.content, proposed);
+    const chatResponse = extractChatResponse(result.stdout);
+    if (!diff || (mediaUrl && !hasCmsImageReference(proposed, mediaUrl))) {
+      const status = mediaUrl
+        ? '⚠️ Das Bild wurde nicht zur Veröffentlichung vorbereitet. Bitte nenne die Zielseite und die Position.'
+        : 'ℹ️ Auf der Website wurde nichts geändert.';
+      const reply = chatResponse ? `${chatResponse.slice(0, 3700)}\n\n${status}` : status;
+      await bot.sendMessage(chatId, reply);
+      addMessage(chatId, 'assistant', reply);
+      return;
+    }
+
+    const previewMsgId = await bot.sendDiffPreview(chatId, diff);
+    if (!previewMsgId) throw new Error('Missing Telegram preview message ID');
+    const timeoutHandle = setTimeout(() => {
+      const pending = takePendingChange(chatId);
+      if (!pending) return;
+      discardChange(pending);
+      void bot.editMessage(chatId, previewMsgId, '⏰ Zeit abgelaufen. Die Änderung wurde verworfen.')
+        .catch((err: unknown) => console.error('[cms-telegram] Could not close expired preview:', err));
+    }, config.confirmTimeoutMs);
+    pendingChanges.set(chatId, {
+      chatId,
+      previewMessageId: previewMsgId,
+      diff,
+      timeoutHandle,
+      userMessage: userText,
+      assetPaths: [],
+      cms: { version: published.version, content: proposed, mediaUrl },
+    });
+    keepMedia = true;
+    addMessage(chatId, 'assistant', 'Änderung vorbereitet. Bitte bestätigen.');
+  } catch (err) {
+    console.error('[cms-telegram] Error while preparing preview:', err);
+    const detail = err instanceof CmsError && err.status < 500
+      ? escapeHtml(err.message)
+      : 'Bitte versuche es erneut.';
+    await bot.sendMessage(chatId, `❌ Die Änderung konnte nicht vorbereitet werden. ${detail}`);
+  } finally {
+    isBusy = false;
+    if (directory) rmSync(directory, { recursive: true, force: true });
+    if (image) discardPreparedImage(image);
+    if (mediaUrl && !keepMedia) discardCmsMedia(mediaUrl);
+  }
+}
+
 // ── Core request processor ────────────────────────────────────────────────────
 
 /**
@@ -468,13 +651,14 @@ async function processRequest(
     return;
   }
 
-  // A new request replaces any previous unconfirmed change for this chat.
-  const existing = pendingChanges.get(chatId);
-  if (existing) {
-    clearTimeout(existing.timeoutHandle);
-    rollback(existing.assetPaths);
-    pendingChanges.delete(chatId);
+  if (config.cmsOrigin) {
+    await processCmsRequest(chatId, userText, image);
+    return;
   }
+
+  // A new request replaces any previous unconfirmed change for this chat.
+  const existing = takePendingChange(chatId);
+  if (existing) discardChange(existing);
 
   let websiteImage: PreparedWebsiteImage | undefined;
   try {
@@ -605,53 +789,76 @@ async function handleCallback(update: TelegramUpdate): Promise<void> {
   }
 
   const pending = pendingChanges.get(chatId);
-  if (!pending) {
+  if (!pending || pending.previewMessageId !== msgId) {
     await bot.answerCallback(cb.id, '⚠️ Keine ausstehende Änderung gefunden.');
     await bot.removeKeyboard(chatId, msgId);
     return;
   }
 
-  clearTimeout(pending.timeoutHandle);
-  pendingChanges.delete(chatId);
+  if (data !== 'cancel' && data !== 'confirm') {
+    await bot.answerCallback(cb.id);
+    return;
+  }
+
+  if (!pending.cms && isBusy) {
+    await bot.answerCallback(cb.id, '⏳ Gerade läuft eine andere Aktion. Bitte warte.');
+    return;
+  }
+
+  takePendingChange(chatId);
 
   if (data === 'cancel') {
+    discardChange(pending);
     await bot.answerCallback(cb.id, 'Abgebrochen');
-    rollback(pending.assetPaths);
     await bot.editMessage(chatId, msgId, '❌ Änderung abgebrochen.');
     console.log('[callback] User cancelled change');
     return;
   }
 
-  if (data === 'confirm') {
-    await bot.answerCallback(cb.id, 'Bestätigt ✅');
-    await bot.removeKeyboard(chatId, msgId);
-
-    isBusy = true;
+  if (pending.cms) {
+    let reply: string;
     try {
-      await commitAndRebuild(pending.userMessage, async (msg) => {
-        await bot.sendMessage(chatId, msg);
-      });
-
-      await bot.sendMessage(
-        chatId,
-        '✅ <b>Änderung übernommen!</b>\n\nDie Website wird in ~2-4 Minuten aktualisiert.\n' +
-          '🔗 <a href="https://musikschule-cms-bielefeld.de">Seite öffnen</a>',
-      );
-      console.log('[callback] Rebuild triggered successfully');
+      const version = publishCms(pending.cms.version, pending.cms.content, `telegram:${userId}`);
+      reply = `✅ <b>Änderung veröffentlicht.</b> Website-Version ${version}.\n` +
+        `🔗 <a href="${escapeHtml(config.cmsOrigin)}">Seite öffnen</a>`;
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : String(err);
-      console.error('[callback] Rebuild failed:', errMsg);
-      await bot.sendMessage(
-        chatId,
-        `❌ <b>Fehler beim Neubau der Website:</b>\n<pre>${escapeHtml(errMsg.slice(0, 300))}</pre>\n\nBitte prüfe die Server-Logs.`,
-      );
-    } finally {
-      isBusy = false;
+      discardChange(pending);
+      if (err instanceof CmsError && err.status === 409) {
+        reply = '⚠️ Die Website wurde seit der Vorschau geändert. Sende deine Anfrage erneut, um eine aktuelle Vorschau zu erhalten.';
+      } else {
+        console.error('[cms-telegram] Publication failed:', err);
+        reply = '❌ Die Änderung konnte nicht veröffentlicht werden. Bitte versuche es erneut.';
+      }
     }
+    await bot.answerCallback(cb.id);
+    await bot.editMessage(chatId, msgId, reply);
     return;
   }
 
-  await bot.answerCallback(cb.id);
+  isBusy = true;
+  try {
+    await bot.answerCallback(cb.id, 'Bestätigt ✅');
+    await bot.removeKeyboard(chatId, msgId);
+    await commitAndRebuild(pending.userMessage, async (msg) => {
+      await bot.sendMessage(chatId, msg);
+    });
+
+    await bot.sendMessage(
+      chatId,
+      '✅ <b>Änderung übernommen!</b>\n\nDie Website wird in ~2-4 Minuten aktualisiert.\n' +
+        '🔗 <a href="https://musikschule-cms-bielefeld.de">Seite öffnen</a>',
+    );
+    console.log('[callback] Rebuild triggered successfully');
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.error('[callback] Rebuild failed:', errMsg);
+    await bot.sendMessage(
+      chatId,
+      `❌ <b>Fehler beim Neubau der Website:</b>\n<pre>${escapeHtml(errMsg.slice(0, 300))}</pre>\n\nBitte prüfe die Server-Logs.`,
+    );
+  } finally {
+    isBusy = false;
+  }
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -686,5 +893,9 @@ function formatAgyFailure(stderr: string): string {
 
 console.log('[server] Starting Musikschule Telegram Admin Bot…');
 console.log(`[server] AGY binary: ${config.agyBin}`);
-console.log(`[server] AGY model: ${config.agyModel}`);
+console.log(`[server] AGY model: ${config.agyModel || 'profile default'}`);
+if (config.cmsOrigin) {
+  validateCmsConfig();
+  await initializeCms();
+}
 startServer();

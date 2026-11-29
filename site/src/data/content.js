@@ -3,19 +3,34 @@ export const content = {
         "title": "Christliche Musikschule Bielefeld e. V.",
         "phone": "+49 (0) 521 3367416",
         "cta": "Kontakt",
-        "acronym": "CMS"
+        "acronym": "CMS",
+        "brandLines": ["Christliche", "Musikschule", "Bielefeld"],
+        "logoImage": "/images/logo.svg",
+        "logoAlt": "CMS Logo",
+        "navigation": [
+            { "label": "Start", "to": "/" },
+            { "label": "Über uns", "to": "/about" },
+            { "label": "Unsere Standorte", "to": "/standorte" },
+            { "label": "Angebot", "to": "/offer" },
+            { "label": "Aktuelles", "to": "/aktuelles" },
+            { "label": "Gebühren/Anmeldung", "to": "/fees" }
+        ]
     },
     "hero": {
         "image": "/images/da36c84bafda7d37407bad3bf5a88da2_1560x1040_fit6eb1.webp",
+        "imageAlt": "Musikschule Background",
         "title": "Willkommen in unserer Welt der Klänge und Farben!",
         "subtitle": "Schön, dass Sie zu uns gefunden haben. Ob Instrumentaltechnik, Gesang oder künstlerischer Ausdruck – wir bieten Ihnen professionellen Unterricht an verschiedenen Standorten. Entdecken Sie unser vielseitiges Angebot und lassen Sie sich inspirieren. Wir freuen uns darauf, Sie persönlich kennenzulernen!",
         "psalm": "\"Lobe den Herrn meine Seele und vergiss nicht, was er dir Gutes getan hat...\" Psalm 103",
+        "psalmReference": "Psalm 103",
         "offerBtn": "Angebot",
         "aboutBtn": "Über uns"
     },
     "fees": {
         "title": "Gebühren & Anmeldung",
         "headerImage": "/images/Gebuehren.webp",
+        "headerAlt": "Fees Background",
+        "effectiveDate": "",
         "tableTitle": "Unterrichtsentgelte",
         "tableHeader": [
             "Instrumentalunterricht / Gesangunterricht / Kunstunterricht",
@@ -62,12 +77,17 @@ export const content = {
     },
     "offer": {
         "title": "Angebot",
+        "headerImage": "/images/da36c84bafda7d37407bad3bf5a88da2_1560x1040_fit6eb1.webp",
+        "headerAlt": "Offer Background",
+        "instrumentHeading": "Wählen Sie Ihr Instrument",
+        "instrumentSignup": "Jetzt Anmelden",
+        "instrumentSubject": "Anmeldung für",
+        "instrumentToggle": { "label": "Instrumente & Gesang", "image": "/images/streichinstrumente_1767156138943.webp" },
+        "showInstruments": "Anzeigen ↓",
+        "hideInstruments": "Schließen ×",
+        "discoverLabel": "Entdecken →",
         "intro": "Wir bieten Einzel- und Gruppenunterricht für Kinder und Erwachsene, Anfänger und Fortgeschrittene in folgenden Fächern:",
         "blocks": [
-            {
-                "type": "h4",
-                "text": "Wir bieten Einzel- und Gruppenunterricht für Kinder und Erwachsene, Anfänger und Fortgeschrittene in folgenden Fächern:"
-            },
             {
                 "type": "h4",
                 "text": "Streichinstrumente: Violine, Bratsche, Cello;\nZupfinstrumente: akkusische Gitarre, Bass-Gitarre, E-Gitarre, Mandoline;\nHolzblasinstrumente: Blockflöte, Querflöte, Oboe, Klarinette, Saxophon;\nBlechblasinstrumente: Trompete, Posaune, Waldhorn, Tenor- und Baritonhorn;\nTasteninstrumente: Klavier, Akkordeon, Keyboard;\nSchlaginstrumente: Schlagzeug, Cajon"
@@ -78,9 +98,9 @@ export const content = {
             }
         ],
         "extras": [
-            { "label": "JeKits", "to": "/jekits" },
-            { "label": "Kunstunterricht", "to": "/kunst" },
-            { "label": "Stellenangebote", "to": "/jobs" }
+            { "label": "JeKits", "to": "/jekits", "image": "/images/jekits_unique_1767157360834.webp" },
+            { "label": "Kunstunterricht", "to": "/kunst", "image": "/images/offer_button_kunst_1767157402302.webp" },
+            { "label": "Stellenangebote", "to": "/jobs", "image": "/images/offer_button_jobs_1767157417216.webp" }
         ]
     },
     "categories": [
@@ -232,13 +252,17 @@ export const content = {
     "footer": {
         "text": "© 2014. Christliche Musikschule Bielefeld e. V.. All Rights Reserved.",
         "links": [
-            "Impressum",
-            "AGB",
-            "Datenschutz"
+            { "label": "Impressum", "to": "/impressum" },
+            { "label": "AGB", "to": "/agb" },
+            { "label": "Datenschutz", "to": "/datenschutz" }
         ]
     },
     "contact": {
         "title": "Kontakt",
+        "headerImage": "/images/attachments-Image-IMG_11926eb1.webp",
+        "headerAlt": "Contact Background",
+        "addressTitle": "Adresse",
+        "contactTitle": "Kontakt",
         "intro": "Hinterlassen Sie uns eine Nachricht. Ihre anfragen werden so schnell wie möglich beantwortet.",
         "address": [
             "Christliche Musikschule- Bielefeld",
@@ -252,14 +276,18 @@ export const content = {
             "emailLabel": "Ihre E-Mail-Adresse *",
             "subjectLabel": "Betreff",
             "messageLabel": "Nachricht *",
-            "submit": "Send e-mail"
+            "submit": "Send e-mail",
+            "sending": "Wird gesendet...",
+            "error": "Beim Senden ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.",
+            "successTitle": "Vielen Dank!",
+            "successMessage": "Ihre Nachricht wurde erfolgreich versendet.\nWir melden uns in Kürze bei Ihnen.",
+            "backToForm": "Zurück zum Formular"
         }
     },
     "pages": {
         "start": {
             "title": "Start",
             "blocks": [
-                { "type": "h1", "text": "Willkommen in unserer Welt der Klänge und Farben!" },
                 { "type": "p", "text": "Schön, dass Sie zu uns gefunden haben. Ob Instrumentaltechnik, Gesang oder künstlerischer Ausdruck – wir bieten Ihnen professionellen Unterricht an verschiedenen Standorten." },
                 { "type": "p", "text": "Entdecken Sie unser vielseitiges Angebot und lassen Sie sich inspirieren. Wir freuen uns darauf, Sie persönlich kennenzulernen!" }
             ],
@@ -268,6 +296,8 @@ export const content = {
             "videoLink": "https://youtu.be/wnDXq6KOiPM"
         },
         "about": {
+            "headerImage": "/images/51b6bc79bee489416ea4c75cdcae2bf3_1560x1040_fit6eb1.webp",
+            "headerAlt": "About Background",
             "title": "Über uns",
             "blocks": [
                 { "type": "p", "text": "„Lobe den Herrn meine Seele und vergiss nicht, was er dir Gutes getan hat... “" },
@@ -284,6 +314,8 @@ export const content = {
             ]
         },
         "standorte": {
+            "headerImage": "",
+            "headerAlt": "",
             "title": "Unsere Standorte",
             "blocks": [
                 { "type": "h1", "text": "Unsere Standorte" },
@@ -339,10 +371,11 @@ export const content = {
             ]
         },
         "jobs": {
-            "title": "Stellenangebote",
+            "signupLabel": "Jetzt Anmelden",
+            "signupSubject": "Bewerbung: Stellenangebote",
+            "title": "Stellenangebote für Musiklehrer",
             "headerImage": "/images/Stellenangebote.webp",
             "blocks": [
-                { "type": "h1", "text": "Stellenangebote für Musiklehrer" },
                 { "type": "h4", "text": "Der Musik- oder Kunstunterricht ist nicht nur Entwicklung von entsprechenden Fähigkeiten, sondern auch Erziehung. Wir haben qualifizierte Lehrkräfte in allen Fächern. Die Lehrerinnen und Lehrer der Musikschule vertreten selber und vermitteln bewusst den Schülern christliche Werte." },
                 { "type": "h4", "text": "Es gibt bei uns immer sehr viel zu tun, sowohl bei den jetzt funktionierenden, als auch bei den neu zu entstehenden Filialen. Wenn Sie entsprechende Fähigkeiten und Qualifikationen besitzen und Interesse haben, an unserer Schule zu unterrichten, bewerben Sie sich bei uns." },
                 { "type": "h1", "text": "Kontakt:" },
@@ -378,6 +411,11 @@ export const content = {
                 { "type": "p", "text": "Wir freuen uns darauf, euch wachsen zu sehen und eure Musik zu hören! Viel Erfolg an alle – ihr schafft das!" }
             ]
 
+        },
+        "musikunterricht": {
+            "title": "",
+            "headerImage": "",
+            "headerAlt": ""
         },
         "kunst": {
             "title": "Kunstunterricht",
@@ -893,8 +931,11 @@ Und online – info@cms-bielefeld.de`,
             "image": "/images/header_gesang_1767157543115.webp"
         }
     },
+    "cmsPages": {},
     "legal": {
         "impressum": {
+            "headerImage": "",
+            "headerAlt": "",
             "title": "Impressum",
             "blocks": [
                 { "type": "h1", "text": "Adresse:" },
@@ -981,6 +1022,8 @@ Und online – info@cms-bielefeld.de`,
             ]
         },
         "agb": {
+            "headerImage": "",
+            "headerAlt": "",
             "title": "AGB",
             "blocks": [
                 { "type": "h1", "text": "Allgemeine Geschäftsbedingungen (AGB) für die Christliche Musikschule Bielefeld e. V." },
@@ -1018,6 +1061,8 @@ Und online – info@cms-bielefeld.de`,
             ]
         },
         "datenschutz": {
+            "headerImage": "",
+            "headerAlt": "",
             "title": "Datenschutz",
             "blocks": [
                 { "type": "h1", "text": "Datenschutzerklärung" },

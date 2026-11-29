@@ -1,4 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
+import { internalUrl, mediaUrl } from "../utils/contentUrls";
+import SiteLink from "./SiteLink";
 import SmartImage from "./SmartImage";
 
 const TAG_CLASSES = {
@@ -39,10 +41,12 @@ const resolveLink = (raw) => {
         };
         return map[raw] || null;
     }
-    return raw;
+    if (/^mailto:[^\s\\]+@[^\s\\]+$/i.test(raw)) return raw;
+    return mediaUrl(raw);
 };
 
 const renderTextWithLink = (text) => {
+    if (typeof text !== "string") return null;
     const match = text.match(/^(.*)\\(([^)]+)\\)$/);
     if (!match) return text;
     const [, prefix, rawLink] = match;
@@ -73,12 +77,15 @@ const renderTextWithLink = (text) => {
             </>
         );
     }
+    const linkClass = "underline underline-offset-4 text-ink hover:text-gold transition-colors";
     return (
         <>
             {prefix.trim()}{" "}
-            <a href={href} className="underline underline-offset-4 text-ink hover:text-gold transition-colors">
-                {rawLink.trim()}
-            </a>
+            {internalUrl(href) ? (
+                <SiteLink to={href} className={linkClass}>{rawLink.trim()}</SiteLink>
+            ) : (
+                <a href={href} className={linkClass}>{rawLink.trim()}</a>
+            )}
         </>
     );
 };
@@ -91,11 +98,35 @@ const Blocks = ({ blocks = [], className = "" }) => {
 
     while (index < blocks.length) {
         const block = blocks[index];
-        if (block.type === "image" && block.src) {
+        if (block.type === "document") {
+            const url = mediaUrl(block.url);
+            const name = block.name || block.title;
+            if (url && name) {
+                const link = (
+                    <a href={url} className="inline-flex items-center rounded-2xl border border-black/10 bg-white px-6 py-4 font-bold text-ink transition-colors hover:bg-gold/30">
+                        {name}
+                    </a>
+                );
+                elements.push(enableMotion ? (
+                    <motion.div key={`document-${index}`} variants={itemVariants}>{link}</motion.div>
+                ) : (
+                    <div key={`document-${index}`}>{link}</div>
+                ));
+            }
+            index += 1;
+            continue;
+        }
+
+        if (block.type === "image") {
+            const src = mediaUrl(block.src);
+            if (!src) {
+                index += 1;
+                continue;
+            }
             const image = (
                 <figure className="space-y-3">
                     <SmartImage
-                        src={block.src}
+                        src={src}
                         alt={block.alt || ""}
                         className="block w-full overflow-hidden rounded-3xl border border-black/10 shadow-[0_24px_60px_rgba(43,36,29,0.14)]"
                         imgClassName="w-full h-auto object-cover"

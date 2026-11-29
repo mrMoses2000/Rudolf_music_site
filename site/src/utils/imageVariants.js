@@ -67,3 +67,25 @@ const normalizeKey = (src) => src?.replace(/\.(png|jpe?g|webp|avif)$/i, ".webp")
 
 export const getWebpSrcSet = (src) => webpSrcSets[src] || webpSrcSets[normalizeKey(src)];
 export const getAvifSrcSet = (src) => avifSrcSets[src] || avifSrcSets[normalizeKey(src)];
+
+export function preloadAvifImages(images) {
+    const existing = new Set(Array.from(
+        document.head.querySelectorAll('link[rel="preload"][as="image"]'),
+        (link) => link.getAttribute("href"),
+    ));
+
+    for (const src of images) {
+        if (typeof src !== "string" || !src.startsWith("/images/")) continue;
+        const source = getAvifSrcSet(src)?.split(", ").find((variant) => variant.endsWith(" 768w"));
+        if (!source) continue;
+        const href = source.slice(0, -5);
+        if (existing.has(href)) continue;
+        const link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "image";
+        link.type = "image/avif";
+        link.href = href;
+        document.head.appendChild(link);
+        existing.add(href);
+    }
+}

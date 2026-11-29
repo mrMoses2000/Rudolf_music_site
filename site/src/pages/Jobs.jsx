@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import Link from "../components/SiteLink";
 import Blocks from "../components/Blocks";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import SmartImage from "../components/SmartImage";
 
 const Jobs = () => {
+    const content = useContent();
     const data = content.pages?.jobs || {};
     const blocks = data.blocks || [];
     const titleBlockIndex = blocks.findIndex((block) => block.type === "h1");
@@ -48,10 +49,10 @@ const Jobs = () => {
                     <div className="pt-6 border-t border-black/10">
                         <Link
                             to="/contact"
-                            state={{ subject: "Bewerbung: Stellenangebote" }}
+                            state={{ subject: data.signupSubject }}
                             className="inline-flex items-center justify-center px-8 py-4 rounded-full bg-ink text-paper font-black uppercase tracking-widest text-sm hover:bg-gold hover:text-ink transition-colors"
                         >
-                            Jetzt Anmelden
+                            {data.signupLabel}
                         </Link>
                     </div>
                 </div>

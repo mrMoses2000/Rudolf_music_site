@@ -9,7 +9,7 @@ const LazyYouTube = ({
 }) => {
     const [isLoaded, setIsLoaded] = useState(false);
 
-    if (!videoId) return null;
+    if (typeof videoId !== "string" || !/^[\w-]{11}$/.test(videoId)) return null;
 
     const thumbnailSrc = `https://i.ytimg.com/vi/${videoId}/${thumbnailQuality}.jpg`;
     const thumbnailSrcSet = [

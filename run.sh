@@ -30,6 +30,7 @@ SSL_KEY="${SSL_KEY:-}"
 CERTBOT_EMAIL="${CERTBOT_EMAIL:-}"
 CERT_CHECK_DAYS="${CERT_CHECK_DAYS:-30}"
 ENABLE_HTTPS=0
+stage_only="${MUSIC_SCHOOL_STAGE_ONLY:-0}"
 
 if [ -n "$PRIMARY_DOMAIN" ] && [ "$PRIMARY_DOMAIN" != "$DOMAIN" ]; then
     DOMAIN="$PRIMARY_DOMAIN"
@@ -90,19 +91,27 @@ if [ "$FREE_RAM" -lt "$MIN_RAM_MB" ]; then
     echo "⚠️ Внимание: Мало оперативной памяти. Сборка может быть медленной."
 fi
 
-# 2. Очистка ВСЕХ старых следов docker-compose
-echo "🧹 Тотальная очистка старых контейнеров и конфигов..."
-# Удаляем docker-compose.yml если он есть, чтобы он случайно не вызвался
-rm -f docker-compose.yml site/docker-compose.yml 2>/dev/null || true
+if [ "$FREE_DISK" -lt 512 ]; then
+    echo "Сборка остановлена: свободно ${FREE_DISK} МБ на корневом диске, требуется минимум 512 МБ."
+    exit 1
+fi
 
-# Удаляем мёртвые контейнеры (НЕ трогаем работающий music_school_app — он будет заменён позже)
-sudo docker rm -f site_site_1 2>/dev/null || true
-
-# Получение сертификатов (если настроен DOMAIN)
-ensure_certificates
+# Staging uses the deployed certificate and leaves the live containers and renewal job alone.
+if [ "$stage_only" -eq 1 ]; then
+    if [ -n "$DOMAIN" ]; then
+        sudo test -f "$SSL_KEY"
+        sudo openssl x509 -checkend 0 -noout -in "$SSL_CERT"
+        ENABLE_HTTPS=1
+    fi
+else
+    echo "🧹 Очистка старых контейнеров и конфигов..."
+    rm -f docker-compose.yml site/docker-compose.yml 2>/dev/null || true
+    sudo docker rm -f site_site_1 2>/dev/null || true
+    ensure_certificates
+fi
 
 # Подготовка авто-обновления сертификатов (cron)
-if [ "$ENABLE_HTTPS" -eq 1 ]; then
+if [ "$ENABLE_HTTPS" -eq 1 ] && [ "$stage_only" -ne 1 ]; then
     RENEW_SCRIPT="/usr/local/bin/renew_music_school_ssl.sh"
     sudo tee "$RENEW_SCRIPT" >/dev/null <<EOF
 #!/bin/bash
@@ -174,7 +183,7 @@ cat <<EOF > Dockerfile
 FROM node:20-alpine as build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
@@ -185,6 +194,41 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80 443
 CMD ["nginx", "-g", "daemon off;"]
 EOF
+
+CMS_PROXY=""
+CMS_DOCKER_ARGS=()
+if [ -n "${CMS_ORIGIN:-}" ]; then
+    if [ "$ENABLE_HTTPS" -ne 1 ] || [ "$CMS_ORIGIN" != "https://$PRIMARY_DOMAIN" ]; then
+        echo "CMS_ORIGIN должен совпадать с основным HTTPS-адресом сайта."
+        exit 1
+    fi
+    CMS_UPSTREAM_PORT="${BOT_PORT:-8443}"
+    if ! [[ "$CMS_UPSTREAM_PORT" =~ ^[0-9]{1,5}$ ]]; then
+        echo "Некорректный BOT_PORT для проксирования CMS."
+        exit 1
+    fi
+    CMS_DOCKER_ARGS=(--add-host host.docker.internal:host-gateway)
+    CMS_PROXY=$(cat <<EOF
+    location ^~ /api/cms/ {
+        client_max_body_size 15m;
+        proxy_pass https://host.docker.internal:${CMS_UPSTREAM_PORT};
+        proxy_ssl_server_name on;
+        proxy_ssl_name ${PRIMARY_DOMAIN};
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_set_header Host \$host;
+        proxy_read_timeout 180s;
+    }
+
+    location ~ ^/admin/?\$ {
+        if (\$host != ${PRIMARY_DOMAIN}) { return 308 https://${PRIMARY_DOMAIN}\$request_uri; }
+        add_header X-Robots-Tag "noindex" always;
+        try_files \$uri /index.html;
+    }
+EOF
+    )
+fi
 
 if [ "$ENABLE_HTTPS" -eq 1 ]; then
 cat <<EOF > nginx.conf
@@ -243,6 +287,7 @@ server {
 
     root /usr/share/nginx/html;
     index index.html;
+${CMS_PROXY}
     location / {
         try_files \$uri \$uri/ /index.html;
     }
@@ -285,7 +330,6 @@ fi
 echo "🏗️ Сборка нового образа (сайт работает во время сборки)..."
 sudo docker build -t music_school_site:new .
 
-echo "🔄 Замена контейнера (старый → новый)..."
 DOCKER_PORTS="-p 80:80"
 DOCKER_VOLUMES=""
 if [ "$ENABLE_HTTPS" -eq 1 ]; then
@@ -293,6 +337,15 @@ if [ "$ENABLE_HTTPS" -eq 1 ]; then
     DOCKER_VOLUMES="-v /etc/letsencrypt:/etc/letsencrypt:ro"
 fi
 
+# Validate the candidate configuration against the same mounts and host mapping.
+sudo docker run --rm "${CMS_DOCKER_ARGS[@]}" $DOCKER_VOLUMES music_school_site:new nginx -t
+
+if [ "$stage_only" -eq 1 ]; then
+    echo "Образ music_school_site:new собран и проверен."
+    exit 0
+fi
+
+echo "🔄 Замена контейнера (старый → новый)..."
 # Stop+remove old container only AFTER new image is built
 sudo docker stop music_school_app 2>/dev/null || true
 sudo docker rm -f music_school_app 2>/dev/null || true
@@ -302,6 +355,7 @@ sudo docker tag music_school_site:new music_school_site:latest
 sudo docker run -d \
     --name music_school_app \
     --restart always \
+    "${CMS_DOCKER_ARGS[@]}" \
     $DOCKER_PORTS \
     $DOCKER_VOLUMES \
     music_school_site:latest

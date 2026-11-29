@@ -1,9 +1,11 @@
 
 import { motion } from "framer-motion";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import SmartImage from "../components/SmartImage";
+import Blocks from "../components/Blocks";
 
 const About = () => {
+    const content = useContent();
     const data = content.pages.about;
 
     return (
@@ -13,7 +15,7 @@ const About = () => {
                 <div className="absolute inset-0 z-0">
                     <SmartImage
                         src={data.headerImage || "/images/51b6bc79bee489416ea4c75cdcae2bf3_1560x1040_fit6eb1.webp"}
-                        alt="About Background"
+                        alt={data.headerAlt}
                         className="block w-full h-full"
                         imgClassName="w-full h-full object-cover opacity-65 saturate-110 transition-all duration-1000"
                         loading="eager"
@@ -48,6 +50,9 @@ const About = () => {
                 >
                     {data.blocks.map((block, index) => {
                         if (block.type === "h1" && block.text?.trim() === data.title) return null;
+                        if (block.type === "document" || block.type === "ul" || block.type === "li") {
+                            return <Blocks key={index} blocks={[block]} />;
+                        }
                         if (block.type === "image" && block.src) {
                             return (
                                 <figure key={index} className="space-y-3 max-w-5xl">

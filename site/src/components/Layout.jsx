@@ -1,14 +1,23 @@
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link as RouterLink, useLocation } from "react-router-dom";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
+import { internalUrl, mediaUrl } from "../utils/contentUrls";
+import Link from "./SiteLink";
+import PageBlocks from "./PageBlocks";
+
+const footerPaths = ["/impressum", "/agb", "/datenschutz"];
 
 const Layout = () => {
+    const content = useContent();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [headerHeight, setHeaderHeight] = useState(0);
     const headerRef = useRef(null);
     const location = useLocation();
     const reduceMotion = useReducedMotion();
+    const isPreview = new URLSearchParams(location.search).get("cms-preview") === "1";
+    const logo = mediaUrl(content.header.logoImage);
+    const navigation = content.header.navigation.filter((item) => internalUrl(item.to));
 
     // Close menu when route changes
     useEffect(() => {
@@ -46,27 +55,26 @@ const Layout = () => {
                 {/* Left: Logo + Text */}
                 <Link to="/" className="flex items-center gap-2 group relative z-50">
                     <div className="hidden sm:flex flex-col h-14 justify-center gap-0.5 mr-2">
-                        <span className="font-libre text-[11px] leading-none text-ink tracking-tight">Christliche</span>
-                        <span className="font-libre text-[11px] leading-none text-ink tracking-tight">Musikschule</span>
-                        <span className="font-libre text-[11px] leading-none text-ink tracking-tight">Bielefeld</span>
+                        {content.header.brandLines.map((line, index) => (
+                            <span key={index} className="font-libre text-[11px] leading-none text-ink tracking-tight">{line}</span>
+                        ))}
                     </div>
-                    <img
-                        src="/images/logo.svg"
-                        alt="CMS Logo"
-                        className="h-14 w-auto grayscale brightness-0 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-300"
-                    />
+                    {logo && (
+                        <img
+                            src={logo}
+                            alt={content.header.logoAlt}
+                            className="h-14 w-auto grayscale brightness-0 group-hover:grayscale-0 group-hover:brightness-100 transition-all duration-300"
+                        />
+                    )}
                 </Link>
 
                 {/* Right: Nav + Button grouped */}
                 <div className="flex items-center gap-4 lg:gap-6">
                     {/* Desktop Nav */}
                     <nav className="hidden lg:flex gap-5 font-bold text-xs uppercase tracking-widest text-ink-muted">
-                        <Link to="/" className="hover:text-ink transition-colors">Start</Link>
-                        <Link to="/about" className="hover:text-ink transition-colors">Über uns</Link>
-                        <Link to="/standorte" className="hover:text-ink transition-colors">Unsere Standorte</Link>
-                        <Link to="/offer" className="hover:text-ink transition-colors">Angebot</Link>
-                        <Link to="/aktuelles" className="hover:text-ink transition-colors">Aktuelles</Link>
-                        <Link to="/fees" className="hover:text-ink transition-colors">Gebühren/Anmeldung</Link>
+                        {navigation.map((item, index) => (
+                            <Link key={index} to={item.to} className="hover:text-ink transition-colors">{item.label}</Link>
+                        ))}
                     </nav>
 
                     {/* Kontakt Button */}
@@ -105,12 +113,9 @@ const Layout = () => {
                         className="fixed inset-0 z-40 bg-paper pt-32 px-6 flex flex-col"
                     >
                         <nav className="flex flex-col gap-6 sm:gap-8 text-2xl sm:text-3xl font-black uppercase tracking-tighter text-ink">
-                            <Link to="/" className="hover:text-gold">Start</Link>
-                            <Link to="/about" className="hover:text-gold">Über uns</Link>
-                            <Link to="/standorte" className="hover:text-gold">Unsere Standorte</Link>
-                            <Link to="/offer" className="hover:text-gold">Angebot</Link>
-                            <Link to="/aktuelles" className="hover:text-gold">Aktuelles</Link>
-                            <Link to="/fees" className="hover:text-gold">Gebühren/Anmeldung</Link>
+                            {navigation.map((item, index) => (
+                                <Link key={index} to={item.to} className="hover:text-gold">{item.label}</Link>
+                            ))}
                         </nav>
                         
                         {/* Kontakt Button for Mobile Menu */}
@@ -125,6 +130,14 @@ const Layout = () => {
             </AnimatePresence>
 
             <main style={{ paddingTop: headerHeight }}>
+                {isPreview && (
+                    <aside className="bg-ink px-6 py-3 text-sm font-semibold text-paper">
+                        <div className="flex flex-wrap justify-between gap-2">
+                            <span>Vorschau der unveröffentlichten Änderungen</span>
+                            <RouterLink to={location.pathname} className="underline">Vorschau verlassen</RouterLink>
+                        </div>
+                    </aside>
+                )}
                 <motion.div
                     key={location.pathname}
                     initial={reduceMotion ? false : { opacity: 0, y: 8 }}
@@ -133,6 +146,7 @@ const Layout = () => {
                 >
                     <Suspense fallback={<div className="min-h-[40vh]" />}>
                         <Outlet />
+                        {location.pathname.toLowerCase().replace(/\/+$/, "") !== "/musikunterricht" && <PageBlocks />}
                     </Suspense>
                 </motion.div>
             </main>
@@ -140,20 +154,25 @@ const Layout = () => {
             <footer className="py-20 border-t border-black/10 bg-[#F0E6D8] px-6">
                 <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12">
                     <div className="space-y-6">
-                        <img
-                            src="/images/logo.svg"
-                            alt="CMS Logo"
-                            className="h-20 w-auto grayscale brightness-0 hover:grayscale-0 hover:brightness-100 transition-all duration-300"
-                        />
+                        {logo && (
+                            <img
+                                src={logo}
+                                alt={content.header.logoAlt}
+                                className="h-20 w-auto grayscale brightness-0 hover:grayscale-0 hover:brightness-100 transition-all duration-300"
+                            />
+                        )}
                         <p className="text-ink-muted text-sm leading-relaxed max-w-xs italic">
                             {content.hero.psalm}
                         </p>
                     </div>
                     <div>
                         <div className="flex flex-col gap-4 text-sm font-bold text-ink-muted">
-                            <Link to="/impressum" className="hover:text-ink transition-colors">Impressum</Link>
-                            <Link to="/agb" className="hover:text-ink transition-colors">AGB</Link>
-                            <Link to="/datenschutz" className="hover:text-ink transition-colors">Datenschutz</Link>
+                            {content.footer.links.map((link, index) => {
+                                const item = typeof link === "string" ? { label: link, to: footerPaths[index] } : link;
+                                return internalUrl(item.to) && (
+                                    <Link key={index} to={item.to} className="hover:text-ink transition-colors">{item.label}</Link>
+                                );
+                            })}
                         </div>
                     </div>
                 </div>

@@ -1,12 +1,14 @@
 import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
-import { Link } from "react-router-dom";
+import Link from "../components/SiteLink";
 import { useEffect, useRef, useState } from "react";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import Blocks from "../components/Blocks";
 import SmartImage from "../components/SmartImage";
 import LazyYouTube from "../components/LazyYouTube";
+import { preloadAvifImages } from "../utils/imageVariants";
 
 const Home = () => {
+    const content = useContent();
     const heroRef = useRef(null);
     const { scrollYProgress } = useScroll({
         target: heroRef,
@@ -20,7 +22,7 @@ const Home = () => {
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
     const reduceMotion = useReducedMotion();
 
-    const psalmText = (content.hero?.psalm || "")
+    const psalmText = (content.hero.psalm || "")
         .replace(/["“”„]/g, "")
         .replace(/\s*Psalm\s*103\s*$/i, "")
         .trim();
@@ -61,27 +63,13 @@ const Home = () => {
     }, [psalmQuote, shouldTypePsalm]);
 
     useEffect(() => {
-        const urls = content.categories
-            .slice(0, 8)
-            .map((cat) => cat.image)
-            .filter(Boolean)
-            .map((src) => src.replace(/\.webp$/i, "-768.avif"));
-
-        urls.forEach((href) => {
-            if (document.querySelector(`link[rel="preload"][href="${href}"]`)) return;
-            const link = document.createElement("link");
-            link.rel = "preload";
-            link.as = "image";
-            link.type = "image/avif";
-            link.href = href;
-            document.head.appendChild(link);
-        });
-    }, []);
+        preloadAvifImages(content.categories.slice(0, 8).map((cat) => cat.image));
+    }, [content.categories]);
 
     const startBlocks = content.pages?.start?.blocks || [];
     const heroTexts = new Set([content.hero.subtitle, content.hero.title].filter(Boolean));
     const startMainBlocks = startBlocks.filter((block) => !(block.type === "h1" && heroTexts.has(block.text)));
-    const offerIntro = content.offer?.blocks?.[0]?.text || content.offer?.title;
+    const offerIntro = content.offer?.intro || content.offer?.title;
 
     return (
         <div className="text-ink">
@@ -93,7 +81,7 @@ const Home = () => {
                 <motion.div style={{ y, scale: scaleHero }} className="absolute inset-0 z-0">
                     <SmartImage
                         src={content.hero.image || "/images/da36c84bafda7d37407bad3bf5a88da2_1560x1040_fit6eb1.webp"}
-                        alt="Musikschule Background"
+                        alt={content.hero.imageAlt}
                         className="block w-full h-full"
                         imgClassName="w-full h-full object-cover opacity-75"
                         loading="eager"
@@ -138,7 +126,7 @@ const Home = () => {
                             >
                                 <span className="w-12 h-1 bg-ink rounded-full"></span>
                                 <span className="text-ink font-black uppercase tracking-[0.2em] text-xs sm:text-sm whitespace-nowrap">
-                                    Psalm 103
+                                    {content.hero.psalmReference}
                                 </span>
                             </motion.div>
                         </motion.blockquote>

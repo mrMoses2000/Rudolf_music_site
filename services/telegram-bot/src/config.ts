@@ -1,3 +1,5 @@
+import { statSync } from 'node:fs';
+
 function requireEnv(name: string): string {
   const val = process.env[name];
   if (!val) throw new Error(`Missing required environment variable: ${name}`);
@@ -6,6 +8,15 @@ function requireEnv(name: string): string {
 
 function optionalEnv(name: string, defaultValue: string): string {
   return process.env[name] || defaultValue;
+}
+
+function optionalId(name: string, defaultValue: number): number {
+  const raw = optionalEnv(name, String(defaultValue));
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value >= 0xffffffff) {
+    throw new Error(`${name} must be a nonnegative numeric user or group ID`);
+  }
+  return value;
 }
 
 function parseAllowedUsers(raw: string): number[] {
@@ -43,6 +54,8 @@ function parseAllowedPhones(raw: string): string[] {
 const siteRepoPath = requireEnv('SITE_REPO_PATH').replace(/\/$/, '');
 const botPort = parseInt(optionalEnv('BOT_PORT', '8443'), 10);
 const domain = optionalEnv('DOMAIN', 'musikschule-cms-bielefeld.de');
+const cmsOrigin = optionalEnv('CMS_ORIGIN', '');
+const repoOwner = cmsOrigin && process.getuid?.() === 0 ? statSync(siteRepoPath) : undefined;
 
 export const config = {
   // ── Telegram ──────────────────────────────────────────────
@@ -53,8 +66,10 @@ export const config = {
 
   // ── Google Antigravity (AGY) CLI ──────────────────────────
   agyBin: optionalEnv('AGY_BIN', 'agy'),
-  agyModel: optionalEnv('AGY_MODEL', 'gemini-3.8-flash-medium'),
+  agyModel: optionalEnv('AGY_MODEL', '').trim(),
   agyWorkdir: optionalEnv('AGY_WORKDIR', `${siteRepoPath}/site`),
+  agyUid: optionalId('AGY_UID', repoOwner?.uid ?? process.getuid?.() ?? 0),
+  agyGid: optionalId('AGY_GID', repoOwner?.gid ?? process.getgid?.() ?? 0),
   /** ms before the AGY CLI process group is terminated */
   agyTimeoutMs: parseInt(optionalEnv('AGY_TIMEOUT_MS', '180000'), 10),
 
@@ -71,6 +86,12 @@ export const config = {
   // ── Site ──────────────────────────────────────────────────
   siteRepoPath,
   contentFile: optionalEnv('SITE_CONTENT_FILE', 'site/src/data/content.js'),
+
+  // ── Shared web CMS ──────────────────────────────────────────
+  cmsOrigin,
+  cmsUsername: optionalEnv('CMS_ADMIN_USERNAME', 'admin'),
+  cmsPasswordHash: optionalEnv('CMS_ADMIN_PASSWORD_HASH', ''),
+  cmsMediaDir: optionalEnv('CMS_MEDIA_DIR', 'data/cms-media'),
 
   // ── UX ───────────────────────────────────────────────────
   /** ms user has to confirm/cancel before auto-rollback */

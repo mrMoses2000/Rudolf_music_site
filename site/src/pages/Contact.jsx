@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import SmartImage from "../components/SmartImage";
 
 const getInitialSubject = (location) => {
@@ -15,7 +15,9 @@ const getInitialSubject = (location) => {
 };
 
 const Contact = () => {
+    const content = useContent();
     const location = useLocation();
+    const isPreview = new URLSearchParams(location.search).get("cms-preview") === "1";
     const initialSubject = useMemo(() => getInitialSubject(location), [location]);
     const [status, setStatus] = useState(""); // "", "sending", "success", "error"
     const [formData, setFormData] = useState(() => ({
@@ -30,6 +32,7 @@ const Contact = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isPreview) return;
         setStatus("sending");
 
         try {
@@ -86,14 +89,14 @@ const Contact = () => {
                         </svg>
                     </div>
                     <div className="space-y-4">
-                        <h2 className="text-4xl font-outfit font-black text-ink uppercase tracking-tighter">Vielen Dank!</h2>
-                        <p className="text-ink-muted font-bold text-lg">Ihre Nachricht wurde erfolgreich versendet. <br /> Wir melden uns in Kürze bei Ihnen.</p>
+                        <h2 className="text-4xl font-outfit font-black text-ink uppercase tracking-tighter">{content.contact.form.successTitle}</h2>
+                        <p className="text-ink-muted font-bold text-lg whitespace-pre-line">{content.contact.form.successMessage}</p>
                     </div>
                     <button
                         onClick={() => setStatus("")}
                         className="text-gold font-black uppercase tracking-widest text-sm hover:underline"
                     >
-                        Zurück zum Formular
+                        {content.contact.form.backToForm}
                     </button>
                 </motion.div>
             </div>
@@ -106,8 +109,8 @@ const Contact = () => {
             <section className="relative h-[35vh] sm:h-[45vh] flex items-end pb-10 sm:pb-12 px-6 md:px-12 border-b border-black/10 overflow-hidden pt-32">
                 <div className="absolute inset-0 z-0">
                     <SmartImage
-                        src="/images/attachments-Image-IMG_11926eb1.webp"
-                        alt="Contact Background"
+                        src={content.contact.headerImage}
+                        alt={content.contact.headerAlt}
                         className="block w-full h-full"
                         imgClassName="w-full h-full object-cover opacity-30 scale-110"
                         loading="eager"
@@ -140,7 +143,7 @@ const Contact = () => {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-12">
                             <div className="space-y-4">
-                                <h3 className="text-xs font-black uppercase tracking-[0.4em] text-ink-muted">Adresse</h3>
+                                <h3 className="text-xs font-black uppercase tracking-[0.4em] text-ink-muted">{content.contact.addressTitle}</h3>
                                 <div className="text-base sm:text-lg md:text-xl font-bold text-ink leading-relaxed">
                                     {content.contact.address.map((line, i) => (
                                         <p key={i}>{line}</p>
@@ -148,7 +151,7 @@ const Contact = () => {
                                 </div>
                             </div>
                             <div className="space-y-4">
-                                <h3 className="text-xs font-black uppercase tracking-[0.4em] text-ink-muted">Kontakt</h3>
+                                <h3 className="text-xs font-black uppercase tracking-[0.4em] text-ink-muted">{content.contact.contactTitle}</h3>
                                 <div className="flex flex-col gap-2">
                                     <a href={`tel:${content.contact.phone}`} className="text-xl sm:text-2xl font-black text-ink hover:text-gold transition-colors">
                                         {content.contact.phone}
@@ -216,19 +219,19 @@ const Contact = () => {
                             </div>
                             <button
                                 type="submit"
-                                disabled={status === "sending"}
+                                disabled={status === "sending" || isPreview}
                                 className="w-full bg-ink text-paper py-4 sm:py-6 rounded-2xl font-black uppercase tracking-[0.2em] text-sm hover:bg-gold hover:text-ink hover:scale-[1.02] transition-all active:scale-95 disabled:opacity-50 disabled:scale-100 shadow-[0_18px_40px_rgba(43,36,29,0.2)]"
                             >
                                 {content.contact.form.submit}
                             </button>
                             {status === "sending" && (
                                 <p className="text-sm font-bold text-ink-muted">
-                                    Wird gesendet...
+                                    {content.contact.form.sending}
                                 </p>
                             )}
                             {status === "error" && (
                                 <p className="text-sm font-bold text-red-700">
-                                    Beim Senden ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut.
+                                    {content.contact.form.error}
                                 </p>
                             )}
                         </form>

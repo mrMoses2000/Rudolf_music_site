@@ -1,9 +1,10 @@
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import Blocks from "../components/Blocks";
 import SmartImage from "../components/SmartImage";
 import { motion } from "framer-motion";
 
 const JeKits = () => {
+    const content = useContent();
     const data = content.pages.jekits;
     const images = data.images || [];
     const isSingleImage = images.length === 1;

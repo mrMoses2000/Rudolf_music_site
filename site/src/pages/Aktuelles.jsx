@@ -1,8 +1,9 @@
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import Blocks from "../components/Blocks";
 import SmartImage from "../components/SmartImage";
 
 const Aktuelles = () => {
+    const content = useContent();
     const data = content.pages.aktuelles;
 
     return (

@@ -119,6 +119,37 @@ Use paths relative to this directory.
 `.trim();
 }
 
+export function buildCmsPrompt(
+  userMessage: string,
+  history: HistoryMessage[],
+  imageUrl?: string,
+): string {
+  return `
+You are the Telegram assistant for the Christliche Musikschule Bielefeld website.
+Reply briefly in ${detectLanguage(userMessage, history)}. Website content is in German.
+The reply goes to Telegram. Use plain text or Telegram HTML tags such as <b> and <i>.
+
+The entire published website content is in src/data/content.json in this temporary workspace.
+For a question, read the relevant content and reply without making any edits.
+For a website update, edit only src/data/content.json. It must remain strict JSON.
+Preserve every unrelated field and block. Follow the shapes of existing sections and blocks.
+For lesson fees, edit fees.table rows using their label and price fields. Keep the existing euro format, e.g. "88 €" or "88,50 €". Store a requested effective date in fees.effectiveDate as YYYY-MM-DD.
+For a new body block, append to cmsPages[public page path], creating that array if needed. Use canonical paths, for example "/" for the homepage, "/offer" for Angebot, "/offer/klavier" for Klavier, and "/about" for Über uns.
+For a body photo use {"type":"image","src":"…","alt":"short German description"}. Change an existing headerImage or hero.image only when asked to replace a hero or background.
+For a document use {"type":"document","url":"…","title":"German download label"} with a provided document URL. For the fee page's existing Vertragsunterlagen list preserve the {"name":"…","url":"…"} shape.
+Do not fabricate media URLs, run deployment, or read or modify anything outside this workspace.
+If the request is ambiguous, ask for clarification and leave the file unchanged.
+Describe any edit as a proposed change that still requires the user's confirmation.
+${imageUrl ? `The bot prepared the attached photo. Use exactly this URL for the requested placement: ${imageUrl}` : ''}
+
+[CONVERSATION HISTORY]
+${formatHistory(history)}
+
+[CURRENT ADMIN REQUEST]
+${JSON.stringify(userMessage)}
+`.trim();
+}
+
 /** Convert markdown-like output to Telegram-safe HTML. */
 function markdownToTelegramHtml(text: string): string {
   let result = text
@@ -158,12 +189,12 @@ function parseAgyStreamResult(stdout: string): AgyJsonResult {
 }
 
 /** Run one isolated AGY headless turn. */
-export async function runAgy(prompt: string): Promise<AgentResult> {
+export async function runAgy(prompt: string, workdir = config.agyWorkdir): Promise<AgentResult> {
   return new Promise((resolve) => {
     const printTimeoutSeconds = Math.max(1, Math.ceil(config.agyTimeoutMs / 1000));
     const args = [
-      '--add-dir', config.agyWorkdir,
-      '--model', config.agyModel,
+      '--add-dir', workdir,
+      ...(config.agyModel ? ['--model', config.agyModel] : []),
       '--mode', 'accept-edits',
       '--sandbox',
       '--disable-slash-commands',
@@ -172,12 +203,25 @@ export async function runAgy(prompt: string): Promise<AgentResult> {
       '--print-timeout', `${printTimeoutSeconds}s`,
     ];
 
-    console.log(`[agy] Spawning: ${config.agyBin} --add-dir ${config.agyWorkdir} --model ${config.agyModel} --mode accept-edits --sandbox …`);
+    const inheritedEnv = workdir === config.agyWorkdir ? process.env : {
+      HOME: process.env.HOME,
+      PATH: process.env.PATH,
+      LANG: process.env.LANG,
+      LC_ALL: process.env.LC_ALL,
+      TMPDIR: process.env.TMPDIR,
+      USER: process.env.USER,
+      LOGNAME: process.env.LOGNAME,
+      XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME,
+      XDG_CACHE_HOME: process.env.XDG_CACHE_HOME,
+      XDG_RUNTIME_DIR: process.env.XDG_RUNTIME_DIR,
+    };
+
+    console.log(`[agy] Spawning: ${config.agyBin}, model=${config.agyModel || 'profile default'}, workspace=${workdir}`);
     const child = spawn(config.agyBin, args, {
-      cwd: config.agyWorkdir,
+      cwd: workdir,
       detached: true,
       env: {
-        ...process.env,
+        ...inheritedEnv,
         HOME: process.env.HOME || '/home/ubuntu',
         PATH: [
           process.env.PATH || '',

@@ -1,13 +1,16 @@
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import Blocks from "../components/Blocks";
+import PageHeaderImage from "../components/PageHeaderImage";
 
 const Standorte = () => {
+    const content = useContent();
     const { standorte } = content.pages;
     const locations = standorte.locations ?? [];
 
     return (
         <div className="min-h-screen pt-32 px-6 md:px-12 pb-24">
             <div className="max-w-5xl mx-auto">
+                <PageHeaderImage data={standorte} />
                 <div className="flex flex-col gap-3">
                     <h1 className="text-3xl md:text-4xl font-outfit font-black text-ink leading-tight">
                         {standorte.title}

@@ -1,10 +1,12 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import Link from "../components/SiteLink";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
-import { content } from "../data/content";
+import { useContent } from "../data/contentContext";
 import SmartImage from "../components/SmartImage";
 
 const InstrumentPage = () => {
+    const content = useContent();
     const { name } = useParams();
     const normalizedName = name.toLowerCase();
     const resolvedKey = content.instruments[normalizedName]
@@ -58,7 +60,7 @@ const InstrumentPage = () => {
                 <motion.div style={{ y, scale }} className="absolute inset-0 z-0">
                     <SmartImage
                         src={instrumentData.image || "/images/attachments-Image-IMG_11926eb1.webp"}
-                        alt={instrumentData.title}
+                        alt={instrumentData.imageAlt || instrumentData.title}
                         className="block w-full h-full"
                         imgClassName="w-full h-full object-cover opacity-55 saturate-110"
                         loading="eager"
@@ -78,7 +80,7 @@ const InstrumentPage = () => {
                         className="space-y-8 pt-6"
                     >
                         <Link to="/offer" className="group flex items-center gap-3 text-ink-muted font-black uppercase tracking-[0.4em] text-[10px] hover:text-gold transition-colors">
-                            <span className="group-hover:-translate-x-2 transition-transform">←</span> {category?.title || "Angebot"}
+                            <span className="group-hover:-translate-x-2 transition-transform">←</span> {category?.title || content.offer.title}
                         </Link>
 
                         <h1
@@ -89,10 +91,10 @@ const InstrumentPage = () => {
                         </h1>
 
                         <Link
-                            to={`/contact?subject=${encodeURIComponent(`Anmeldung für ${instrumentData.title}`)}`}
+                            to={`/contact?subject=${encodeURIComponent(`${content.offer.instrumentSubject} ${instrumentData.title}`)}`}
                             className="inline-flex items-center gap-4 bg-gold text-paper px-6 py-4 sm:px-10 sm:py-5 rounded-full font-black uppercase tracking-[0.2em] text-xs sm:text-sm hover:bg-ink hover:text-white hover:scale-105 transition-all shadow-[0_20px_40px_rgba(199,154,85,0.4)]"
                         >
-                            Jetzt Anmelden <span className="text-xl">→</span>
+                            {content.offer.instrumentSignup} <span className="text-xl">→</span>
                         </Link>
                     </motion.div>
                 </div>

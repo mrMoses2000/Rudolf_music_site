@@ -1,7 +1,8 @@
 import { getAvifSrcSet, getWebpSrcSet } from "../utils/imageVariants";
+import { mediaUrl } from "../utils/contentUrls";
 
 const getDerivedWebp = (src) => {
-    if (!src) return undefined;
+    if (!src?.startsWith("/images/")) return undefined;
     if (!/\.(png|jpe?g)$/i.test(src)) return undefined;
     return src.replace(/\.(png|jpe?g)$/i, ".webp");
 };
@@ -21,9 +22,12 @@ const SmartImage = ({
     fetchPriority,
     useSrcSet = false
 }) => {
-    const resolvedAvifSrcSet = avifSrcSet || (useSrcSet ? getAvifSrcSet(src) : undefined);
-    const resolvedWebpSrcSet = webpSrcSet || (useSrcSet ? getWebpSrcSet(src) : undefined);
-    const resolvedWebpSrc = webpSrc || getDerivedWebp(src);
+    const safeSrc = mediaUrl(src);
+    if (!safeSrc) return null;
+
+    const resolvedAvifSrcSet = avifSrcSet || (useSrcSet ? getAvifSrcSet(safeSrc) : undefined);
+    const resolvedWebpSrcSet = webpSrcSet || (useSrcSet ? getWebpSrcSet(safeSrc) : undefined);
+    const resolvedWebpSrc = webpSrc || getDerivedWebp(safeSrc);
     const webpSource = resolvedWebpSrcSet || resolvedWebpSrc;
 
     return (
@@ -44,7 +48,7 @@ const SmartImage = ({
             )}
             {srcSet && <source srcSet={srcSet} sizes={sizes} />}
             <img
-                src={src}
+                src={safeSrc}
                 alt={alt}
                 className={imgClassName}
                 loading={loading}
