@@ -1,25 +1,29 @@
 const pages = [
-    ['/', 'Startseite', [['hero'], ['pages', 'start']]],
-    ['/about', 'Über uns', [['pages', 'about']]],
-    ['/standorte', 'Standorte', [['pages', 'standorte']]],
-    ['/offer', 'Angebot', [['offer'], ['categories']]],
-    ['/musikunterricht', 'Musikunterricht', [['pages', 'musikunterricht']]],
-    ['/fees', 'Gebühren & Anmeldung', [['fees']]],
-    ['/aktuelles', 'Aktuelles', [['pages', 'aktuelles']]],
-    ['/jekits', 'JeKits', [['pages', 'jekits']]],
-    ['/kunst', 'Kunstunterricht', [['pages', 'kunst']]],
-    ['/contact', 'Kontakt', [['contact']]],
-    ['/jobs', 'Stellenangebote', [['pages', 'jobs']]],
-    ['/agb', 'AGB', [['legal', 'agb']]],
-    ['/impressum', 'Impressum', [['legal', 'impressum']]],
-    ['/datenschutz', 'Datenschutz', [['legal', 'datenschutz']]],
+    ['/', 'Startseite', 'Главная', [['hero'], ['pages', 'start']]],
+    ['/about', 'Über uns', 'О школе', [['pages', 'about']]],
+    ['/standorte', 'Standorte', 'Филиалы', [['pages', 'standorte']]],
+    ['/offer', 'Angebot', 'Программы обучения', [['offer'], ['categories']]],
+    ['/musikunterricht', 'Musikunterricht', 'Уроки музыки', [['pages', 'musikunterricht']]],
+    ['/fees', 'Gebühren & Anmeldung', 'Тарифы и запись', [['fees']]],
+    ['/aktuelles', 'Aktuelles', 'Новости', [['pages', 'aktuelles']]],
+    ['/jekits', 'JeKits', 'JeKits', [['pages', 'jekits']]],
+    ['/kunst', 'Kunstunterricht', 'Уроки рисования', [['pages', 'kunst']]],
+    ['/contact', 'Kontakt', 'Контакты', [['contact']]],
+    ['/jobs', 'Stellenangebote', 'Вакансии', [['pages', 'jobs']]],
+    ['/agb', 'AGB', 'Условия обучения', [['legal', 'agb']]],
+    ['/impressum', 'Impressum', 'Юридические сведения', [['legal', 'impressum']]],
+    ['/datenschutz', 'Datenschutz', 'Политика конфиденциальности', [['legal', 'datenschutz']]],
 ];
 
-export function getSections(content) {
+export function fieldText(language, german, russian) {
+    return language === 'ru' ? russian : german;
+}
+
+export function getSections(content, language = 'de') {
     return [
-        { title: 'Seiten', items: pages.map(([route, label, paths]) => ({ id: route, route, label, paths })) },
+        { title: fieldText(language, 'Seiten', 'Страницы'), items: pages.map(([route, german, russian, paths]) => ({ id: route, route, label: fieldText(language, german, russian), paths })) },
         {
-            title: 'Instrumente', items: Object.entries(content.instruments ?? {}).map(([slug, item]) => ({
+            title: fieldText(language, 'Instrumente', 'Инструменты'), items: Object.entries(content.instruments ?? {}).map(([slug, item]) => ({
                 id: `instrument-${slug}`,
                 route: `/offer/${slug}`,
                 label: item.title || slug,
@@ -27,9 +31,9 @@ export function getSections(content) {
             })),
         },
         {
-            title: 'Websiteweit', items: [
-                { id: 'header', route: '/', label: 'Kopfzeile & Navigation', paths: [['header']] },
-                { id: 'footer', route: '/', label: 'Fußzeile', paths: [['footer']] },
+            title: fieldText(language, 'Websiteweit', 'Настройки сайта'), items: [
+                { id: 'header', route: '/', label: fieldText(language, 'Kopfzeile & Navigation', 'Шапка и навигация'), paths: [['header']] },
+                { id: 'footer', route: '/', label: fieldText(language, 'Fußzeile', 'Подвал сайта'), paths: [['footer']] },
             ],
         },
     ];
@@ -62,10 +66,50 @@ const labels = {
     signupLabel: 'Schaltfläche zur Bewerbung', signupSubject: 'Betreff der Bewerbung',
     showInstruments: 'Text zum Anzeigen der Instrumente', hideInstruments: 'Text zum Ausblenden der Instrumente',
     addressTitle: 'Überschrift der Adresse', contactTitle: 'Überschrift der Kontaktdaten',
+    fees: 'Gebühren & Anmeldung', contactText: 'Kontakttext',
+    successTitle: 'Titel nach erfolgreichem Versand', successMessage: 'Text nach erfolgreichem Versand',
+    successButton: 'Schaltfläche nach erfolgreichem Versand', errorMessage: 'Hinweis bei Versandfehlern',
+    sendingMessage: 'Hinweis beim Versand', sending: 'Hinweis beim Versand', error: 'Hinweis bei Versandfehlern',
+    backToForm: 'Schaltfläche zurück zum Formular',
 };
 
-export function fieldLabel(key) {
-    return labels[key] ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
+const russianLabels = {
+    acronym: 'Сокращённое название', address: 'Адрес', alt: 'Альтернативный текст', archive: 'Архив',
+    blocks: 'Блоки страницы', brandLines: 'Строки названия школы', cards: 'Карточки',
+    caption: 'Подпись к фото', categories: 'Группы инструментов', contact: 'Контакты',
+    cta: 'Текст кнопки', description: 'Описание', documents: 'Документы',
+    documentsTitle: 'Заголовок раздела документов', effectiveDate: 'Дата начала действия',
+    email: 'Электронная почта', emailLabel: 'Подпись поля электронной почты', extras: 'Другие программы',
+    footer: 'Подвал сайта', form: 'Форма обратной связи', gallery: 'Галерея', header: 'Шапка сайта',
+    headerAlt: 'Альтернативный текст обложки', headerImage: 'Обложка', hero: 'Вступление и обложка',
+    href: 'Адрес ссылки', id: 'Идентификатор', image: 'Изображение', images: 'Фотографии',
+    info: 'Информация о записи', infoTitle: 'Заголовок раздела записи',
+    instrumentHeading: 'Заголовок списка инструментов', intro: 'Вступление', items: 'Пункты',
+    label: 'Название', links: 'Ссылки', locations: 'Филиалы', logo: 'Логотип',
+    logoAlt: 'Альтернативный текст логотипа', logos: 'Логотипы',
+    messageLabel: 'Подпись поля сообщения', name: 'Название', nameLabel: 'Подпись поля имени',
+    navigation: 'Навигация', notes: 'Примечания', offer: 'Программы обучения',
+    offerBtn: 'Кнопка перехода к программам', aboutBtn: 'Кнопка «О школе»', phone: 'Телефон',
+    price: 'Сумма в евро', psalm: 'Псалом', slug: 'Идентификатор страницы', src: 'Файл',
+    start: 'Текст и видео', subjectLabel: 'Подпись поля темы', submit: 'Кнопка отправки',
+    subtitle: 'Подзаголовок', table: 'Таблица тарифов', tableFooter: 'Примечание под таблицей',
+    tableHeader: 'Заголовки столбцов', tableTitle: 'Название таблицы', text: 'Текст', title: 'Заголовок',
+    to: 'Адрес ссылки', type: 'Тип блока', url: 'Ссылка или файл', videoEmbedId: 'ID видео YouTube',
+    videoLink: 'Ссылка на видео', videoTitle: 'Название видео', imageAlt: 'Альтернативный текст',
+    logoImage: 'Логотип', psalmReference: 'Номер псалма', instrumentToggle: 'Кнопка списка инструментов',
+    instrumentSignup: 'Кнопка записи на урок', instrumentSubject: 'Тема заявки на урок',
+    discoverLabel: 'Кнопка перехода к программам', signupLabel: 'Кнопка отклика на вакансию',
+    signupSubject: 'Тема отклика на вакансию', showInstruments: 'Текст кнопки показа инструментов',
+    hideInstruments: 'Текст кнопки скрытия инструментов', addressTitle: 'Заголовок адреса',
+    contactTitle: 'Заголовок контактов', fees: 'Тарифы и запись', contactText: 'Текст раздела контактов',
+    successTitle: 'Заголовок после отправки', successMessage: 'Сообщение об успешной отправке',
+    successButton: 'Кнопка после отправки', errorMessage: 'Сообщение об ошибке отправки',
+    sendingMessage: 'Сообщение во время отправки', sending: 'Сообщение во время отправки',
+    error: 'Сообщение об ошибке отправки', backToForm: 'Кнопка возврата к форме',
+};
+
+export function fieldLabel(key, language = 'de') {
+    return (language === 'ru' ? russianLabels[key] : labels[key]) ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (letter) => letter.toUpperCase());
 }
 
 export function atPath(value, path) {
@@ -80,20 +124,24 @@ export function replaceAtPath(value, [key, ...rest], next) {
 }
 
 export const blockTypes = [
-    { type: 'p', label: 'Textabsatz', create: () => ({ type: 'p', text: '' }) },
-    { type: 'h2', label: 'Überschrift', create: () => ({ type: 'h2', text: '' }) },
-    { type: 'h3', label: 'Unterüberschrift', create: () => ({ type: 'h3', text: '' }) },
-    { type: 'h4', label: 'Kleine Überschrift', create: () => ({ type: 'h4', text: '' }) },
-    { type: 'ul', label: 'Liste', create: () => ({ type: 'ul', items: [''] }) },
-    { type: 'image', label: 'Foto', create: () => ({ type: 'image', src: '', alt: '', caption: '' }) },
-    { type: 'document', label: 'PDF-Dokument', create: () => ({ type: 'document', name: '', url: '' }) },
+    { type: 'p', labels: ['Textabsatz', 'Абзац'], create: () => ({ type: 'p', text: '' }) },
+    { type: 'h2', labels: ['Überschrift', 'Заголовок'], create: () => ({ type: 'h2', text: '' }) },
+    { type: 'h3', labels: ['Unterüberschrift', 'Подзаголовок'], create: () => ({ type: 'h3', text: '' }) },
+    { type: 'h4', labels: ['Kleine Überschrift', 'Малый заголовок'], create: () => ({ type: 'h4', text: '' }) },
+    { type: 'ul', labels: ['Liste', 'Список'], create: () => ({ type: 'ul', items: [''] }) },
+    { type: 'image', labels: ['Foto', 'Фото'], create: () => ({ type: 'image', src: '', alt: '', caption: '' }) },
+    { type: 'document', labels: ['PDF-Dokument', 'Документ PDF'], create: () => ({ type: 'document', name: '', url: '' }) },
 ];
 
-export const blockLabels = {
-    ...Object.fromEntries(blockTypes.map(({ type, label }) => [type, label])),
-    h1: 'Hauptüberschrift',
-    li: 'Listenpunkt',
+const blockLabels = {
+    ...Object.fromEntries(blockTypes.map(({ type, labels }) => [type, labels])),
+    h1: ['Hauptüberschrift', 'Главный заголовок'],
+    li: ['Listenpunkt', 'Пункт списка'],
 };
+
+export function blockLabel(type, language) {
+    return fieldText(language, ...(blockLabels[type] ?? ['Inhalt', 'Содержимое']));
+}
 
 const listFactories = {
     address: () => '',
@@ -128,13 +176,13 @@ export function priceValue(value) {
     return String(value ?? '').trim().replace(/\s*€$/, '');
 }
 
-export function normalizedContent(content) {
+export function normalizedContent(content, language = 'de') {
     if (!Array.isArray(content.fees?.table)) return content;
     const table = content.fees.table.map((row) => {
         const price = priceValue(row.price);
         if (!price) return { ...row, price: '' };
         if (!/^[0-9]{1,6}(?:[,.][0-9]{1,2})?$/.test(price)) {
-            throw new Error(`Bitte geben Sie für „${row.label || 'Gebühr'}“ einen gültigen Eurobetrag ein.`);
+            throw new Error(fieldText(language, `Bitte geben Sie für „${row.label || 'Gebühr'}“ einen gültigen Eurobetrag ein.`, `Укажите корректную сумму в евро для строки «${row.label || 'Тариф'}».`));
         }
         const number = Number(price.replace(',', '.'));
         const formatted = new Intl.NumberFormat('de-DE', {

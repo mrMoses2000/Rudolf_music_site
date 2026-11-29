@@ -41,6 +41,10 @@
 .cms-brand span { color: var(--cms-muted); font-size: 0.73rem; }
 .cms-brand img { object-fit: contain; }
 .cms-topbar-actions { gap: 0.85rem; }
+.cms-language-switch { display: inline-flex; justify-self: start; flex: 0 0 auto; gap: 0.12rem; padding: 0.15rem; border: 1px solid var(--cms-line); border-radius: 0.45rem; }
+.cms-language-switch button { color: var(--cms-muted); padding: 0.3rem 0.45rem; border-radius: 0.28rem; font-size: 0.8rem; }
+.cms-language-switch button:hover, .cms-language-switch button[aria-pressed="true"] { color: var(--cms-ink); background: var(--cms-soft); }
+.cms-language-switch button[aria-pressed="true"] { font-weight: 700; }
 .cms-nav-action, .cms-inline-link { color: var(--cms-accent); font-weight: 650; font-size: 0.875rem; }
 .cms-nav-action:hover, .cms-inline-link:hover { text-decoration: underline; }
 
@@ -180,6 +184,7 @@
 .cms-entry { display: grid; justify-items: center; align-content: center; gap: 0.75rem; padding: 1rem; }
 .cms-login, .cms-entry-message { width: min(100%, 420px); display: grid; gap: 1.2rem; border-radius: 0.75rem; border: 1px solid var(--cms-line); background: var(--cms-paper); padding: clamp(1.15rem, 4vw, 2rem); }
 .cms-login-heading { display: grid; gap: 0.3rem; }
+.cms-login-controls { display: flex; align-items: start; justify-content: space-between; gap: 0.5rem; }
 .cms-login-heading p { color: var(--cms-muted); font-size: 0.88rem; }
 .cms-login-form { display: grid; gap: 0.85rem; }
 .cms-login-form label { display: grid; gap: 0.22rem; font-weight: 650; }
